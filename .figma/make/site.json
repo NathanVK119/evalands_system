@@ -1,0 +1,10 @@
+{
+  "description": "Organize and manage property documents with ease, allowing users to upload files, photos, and notes for quick access and efficient client management.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

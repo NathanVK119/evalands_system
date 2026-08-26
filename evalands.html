@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Evalands System</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: 'Outfit', sans-serif; margin: 0; background: #f4f6f8; color: #0d1f3c; }
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-thumb { background: #d0d9e3; border-radius: 99px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+
+  .sidebar-item { border-left: 4px solid transparent; transition: background 0.15s; }
+  .sidebar-item:hover { background: #fff; }
+  .sidebar-item.active { border-left-color: #18a820; background: #e8f5e9; }
+
+  .modal-backdrop { backdrop-filter: blur(4px); }
+  .tab-pill { background: #eef1f4; color: #5a6a7a; border-radius: 999px; cursor: pointer; transition: background 0.15s, color 0.15s; }
+  .tab-pill:hover { background: #d0d9e3; }
+  .tab-pill.active { background: #0d1f3c; color: #fff; }
+
+  .toggle-btn { border: 1.5px solid #d0d9e3; background: #fff; color: #5a6a7a; transition: all 0.15s; }
+  .toggle-btn.active { background: #0d1f3c; color: #fff; border-color: #0d1f3c; }
+
+  .doc-card { background: #fff; border: 1.5px solid #d0d9e3; border-radius: 10px; transition: border-color 0.15s, box-shadow 0.15s; }
+  .doc-card:hover { border-color: rgba(24,168,32,0.45); box-shadow: 0 2px 10px rgba(0,0,0,0.07); }
+
+  .img-thumb { cursor: zoom-in; transition: transform 0.15s; border-radius: 8px; object-fit: cover; }
+  .img-thumb:hover { transform: scale(1.04); }
+
+  .btn-icon { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 7px; border: 1.5px solid #d0d9e3; background: #fff; color: #5a6a7a; cursor: pointer; transition: all 0.15s; flex-shrink: 0; }
+  .btn-icon:hover { background: #f4f6f8; }
+  .btn-icon.view:hover  { background: #e8f5e9; border-color: #18a820; color: #18a820; }
+  .btn-icon.edit:hover  { background: #eff6ff; border-color: #3b82f6; color: #3b82f6; }
+  .btn-icon.dl:hover    { background: #f0fdf4; border-color: #18a820; color: #18a820; }
+  .btn-icon.del:hover   { background: #fef2f2; border-color: #d91a1a; color: #d91a1a; }
+
+  /* search highlight */
+  mark { background: #fef08a; color: #0d1f3c; border-radius: 2px; padding: 0 1px; }
+
+  /* toast */
+  #toast { position:fixed; bottom:28px; left:50%; transform:translateX(-50%) translateY(20px);
+    background:#0d1f3c; color:#fff; padding:10px 20px; border-radius:10px; font-size:13px;
+    font-weight:600; opacity:0; transition:opacity 0.25s, transform 0.25s; pointer-events:none; z-index:999; white-space:nowrap; }
+  #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+  /* doc search results panel */
+  #doc-search-results { display:none; flex-direction:column; gap:6px; }
+  #doc-search-results.active { display:flex; }
+
+  @media print {
+    #sidebar, .no-print { display: none !important; }
+    #main-panel { width: 100% !important; }
+    body { background: #fff; }
+    .doc-card { page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body style="height:100vh; display:flex; flex-direction:column; overflow:hidden;">
+<div id="toast"></div>
+
+<!-- ═══ HEADER ═══════════════════════════════════════════════════════════════ -->
+<header style="background:#fff; border-bottom:1.5px solid #d0d9e3; box-shadow:0 1px 4px rgba(0,0,0,0.06); flex-shrink:0;"
+  class="flex items-center justify-between px-6 py-3">
+  <div class="flex items-center gap-3">
+    <img src="src/imports/Evaland_logo.png" alt="EVALANDS" style="height:48px; object-fit:contain;"
+      onerror="this.style.display='none'; document.getElementById('logo-text').style.display='flex';" />
+    <div id="logo-text" style="display:none; align-items:center; gap:6px;">
+      <div style="width:36px;height:36px;background:#18a820;border-radius:8px;display:flex;align-items:center;justify-content:center;">
+        <svg width="20" height="20" fill="none" stroke="#fff" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25"/></svg>
+      </div>
+      <div>
+        <div style="font-weight:700;font-size:18px;line-height:1;"><span style="color:#d91a1a;">EVA</span><span style="color:#0d1f3c;">LANDS</span></div>
+        <div style="font-size:10px;color:#5a6a7a;font-weight:600;letter-spacing:0.05em;">PROPERTY SERVICES</div>
+      </div>
+    </div>
+  </div>
+  <div class="flex items-center gap-3 no-print">
+    <span style="background:#e8f5e9;color:#166534;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px;">
+      <span style="width:7px;height:7px;border-radius:50%;background:#18a820;display:inline-block;"></span>
+      <span id="client-count">0</span> Clients
+    </span>
+    <span style="background:#fdecea;color:#991b1b;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px;">
+      <span style="width:7px;height:7px;border-radius:50%;background:#d91a1a;display:inline-block;"></span>
+      <span id="doc-count">0</span> Documents
+    </span>
+  </div>
+</header>
+
+<!-- ═══ BODY ══════════════════════════════════════════════════════════════════ -->
+<div style="display:flex;flex:1;overflow:hidden;">
+
+  <!-- SIDEBAR -->
+  <aside id="sidebar" style="width:280px;flex-shrink:0;display:flex;flex-direction:column;border-right:1.5px solid #d0d9e3;background:#f4f6f8;">
+    <!-- Search -->
+    <div style="padding:14px;border-bottom:1.5px solid #d0d9e3;">
+      <div style="position:relative;">
+        <svg style="position:absolute;left:10px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:#5a6a7a;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 15.803a7.5 7.5 0 0 0 10.607 0Z"/></svg>
+        <input id="search-input" type="text" placeholder="Search client..."
+          style="width:100%;padding:8px 10px 8px 34px;border:1.5px solid #d0d9e3;border-radius:8px;font-size:13px;font-family:inherit;outline:none;background:#fff;color:#0d1f3c;"
+          onfocus="this.style.borderColor='#18a820'" onblur="this.style.borderColor='#d0d9e3'"
+          oninput="renderSidebar()" />
+      </div>
+    </div>
+    <!-- Label row -->
+    <div style="padding:8px 14px 4px;display:flex;align-items:center;justify-content:space-between;">
+      <span id="sidebar-label" style="font-size:10px;font-weight:700;color:#aab4be;letter-spacing:0.1em;font-family:'JetBrains Mono',monospace;">A – Z</span>
+      <span id="search-doc-badge" style="display:none;font-size:10px;font-weight:700;background:#fef08a;color:#713f12;border-radius:999px;padding:1px 8px;">docs match</span>
+    </div>
+    <!-- List -->
+    <div id="client-list" style="flex:1;overflow-y:auto;"></div>
+    <!-- New client button -->
+    <div style="padding:14px;border-top:1.5px solid #d0d9e3;" class="no-print">
+      <button onclick="openAddClientModal()"
+        style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px;background:#18a820;color:#fff;border:none;padding:10px;border-radius:8px;font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;"
+        onmouseover="this.style.background='#14911c'" onmouseout="this.style.background='#18a820'">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+        New Client
+      </button>
+    </div>
+  </aside>
+
+  <!-- MAIN PANEL -->
+  <main id="main-panel" style="flex:1;display:flex;flex-direction:column;overflow:hidden;">
+
+    <!-- Empty state -->
+    <div id="empty-state" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px;background:#f4f6f8;">
+      <div style="width:80px;height:80px;background:#e8f5e9;border-radius:20px;display:flex;align-items:center;justify-content:center;margin-bottom:20px;border:2px solid #bbf7d0;">
+        <svg width="40" height="40" fill="none" stroke="#18a820" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z"/></svg>
+      </div>
+      <p style="font-weight:700;font-size:20px;color:#0d1f3c;">Select a Client</p>
+      <p style="font-size:13px;color:#5a6a7a;margin-top:6px;max-width:280px;">Choose a client from the list to view and manage their property documents.</p>
+    </div>
+
+    <!-- Client detail -->
+    <div id="client-detail" style="display:none;flex:1;flex-direction:column;overflow:hidden;">
+
+      <!-- Client header -->
+      <div style="padding:20px 24px;border-bottom:1.5px solid #d0d9e3;background:#fff;flex-shrink:0;">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;">
+          <!-- Left: avatar + info -->
+          <div style="display:flex;align-items:flex-start;gap:14px;">
+            <div id="client-avatar"
+              style="width:48px;height:48px;border-radius:50%;background:#0d1f3c;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px;color:#fff;flex-shrink:0;"></div>
+            <div>
+              <h1 id="client-name-disp" style="font-weight:700;font-size:20px;color:#0d1f3c;margin:0;line-height:1.2;"></h1>
+              <div id="client-meta-disp" style="display:flex;flex-wrap:wrap;gap:12px;margin-top:5px;"></div>
+              <p id="client-since-disp" style="font-size:11px;color:#aab4be;margin-top:4px;font-family:'JetBrains Mono',monospace;"></p>
+            </div>
+          </div>
+          <!-- Right: action buttons -->
+          <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;" class="no-print">
+            <!-- Print -->
+            <button onclick="printClient()" title="Print Client Folder"
+              style="display:flex;align-items:center;gap:6px;padding:8px 12px;border:1.5px solid #d0d9e3;background:#fff;border-radius:8px;font-size:12px;font-weight:600;font-family:inherit;color:#5a6a7a;cursor:pointer;"
+              onmouseover="this.style.background='#f4f6f8'" onmouseout="this.style.background='#fff'">
+              <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.056 48.056 0 0 1 1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z"/></svg>
+              Print
+            </button>
+            <!-- Edit Info -->
+            <button onclick="openEditClientModal()" title="Edit Client Info"
+              style="display:flex;align-items:center;gap:6px;padding:8px 14px;border:1.5px solid #0d1f3c;background:#fff;border-radius:8px;font-size:13px;font-weight:600;font-family:inherit;color:#0d1f3c;cursor:pointer;"
+              onmouseover="this.style.background='#eef1f4'" onmouseout="this.style.background='#fff'">
+              <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125"/></svg>
+              Edit Info
+            </button>
+            <!-- Add Document -->
+            <button onclick="openAddDocModal()" title="Add Document"
+              style="display:flex;align-items:center;gap:6px;padding:8px 16px;border:none;background:#18a820;border-radius:8px;font-size:13px;font-weight:600;font-family:inherit;color:#fff;cursor:pointer;"
+              onmouseover="this.style.background='#14911c'" onmouseout="this.style.background='#18a820'">
+              <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+              Add Document
+            </button>
+            <!-- Delete client -->
+            <button onclick="deleteCurrentClient()" title="Delete Client"
+              style="padding:8px;border:1.5px solid #d0d9e3;background:#fff;border-radius:8px;cursor:pointer;color:#5a6a7a;"
+              onmouseover="this.style.background='#fef2f2';this.style.borderColor='#d91a1a';this.style.color='#d91a1a';"
+              onmouseout="this.style.background='#fff';this.style.borderColor='#d0d9e3';this.style.color='#5a6a7a';">
+              <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"/></svg>
+            </button>
+          </div>
+        </div>
+        <!-- Filter tabs -->
+        <div id="filter-tabs" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:14px;" class="no-print"></div>
+      </div>
+
+      <!-- Document list -->
+      <div id="doc-list" style="flex:1;overflow-y:auto;padding:20px 24px;background:#f4f6f8;"></div>
+      <!-- Global document search results (shown when searching) -->
+      <div id="global-search-panel" style="display:none;flex:1;overflow-y:auto;padding:20px 24px;background:#f4f6f8;flex-direction:column;gap:16px;"></div>
+
+      <!-- Summary bar -->
+      <div id="summary-bar" style="padding:10px 24px;border-top:1.5px solid #d0d9e3;background:#fff;display:flex;flex-wrap:wrap;gap:14px;flex-shrink:0;"></div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ═══ MODAL: ADD / EDIT CLIENT ══════════════════════════════════════════════ -->
+<div id="modal-client" style="display:none;position:fixed;inset:0;z-index:50;background:rgba(0,0,0,0.45);backdrop-filter:blur(4px);align-items:center;justify-content:center;">
+  <div onclick="event.stopPropagation()"
+    style="background:#fff;border-radius:14px;box-shadow:0 8px 40px rgba(0,0,0,0.18);border:1.5px solid #d0d9e3;padding:32px;width:100%;max-width:440px;margin:0 16px;">
+    <!-- Header -->
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:22px;">
+      <div style="width:42px;height:42px;background:#e8f5e9;border-radius:10px;display:flex;align-items:center;justify-content:center;">
+        <svg width="20" height="20" fill="none" stroke="#18a820" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z"/></svg>
+      </div>
+      <div>
+        <h2 id="mc-title" style="margin:0;font-weight:700;font-size:17px;color:#0d1f3c;"></h2>
+        <p id="mc-sub" style="margin:2px 0 0;font-size:12px;color:#5a6a7a;"></p>
+      </div>
+    </div>
+    <!-- Fields -->
+    <div style="display:flex;flex-direction:column;gap:14px;">
+      <div>
+        <label style="display:block;font-size:11px;font-weight:700;color:#5a6a7a;text-transform:uppercase;letter-spacing:0.07em;margin-bottom:5px;">Full Name *</label>
+        <input id="mc-name" type="text" placeholder="Juan dela Cruz" onkeydown="if(event.key==='Enter')saveClient()"
+          style="width:100%;border:1.5px solid #d0d9e3;border-radius:8px;padding:10px 12px;font-size:13px;font-family:inherit;color:#0d1f3c;outline:none;"
+          onfocus="this.style.borderColor='#18a820'" onblur="this.style.borderColor='#d0d9e3'" />
+      </div>
+      <div>
+        <label style="display:block;font-size:11px;font-weight:700;color:#5a6a7a;text-transform:uppercase;letter-spacing:0.07em;margin-bottom:5px;">Contact Number</label>
+        <input id="mc-contact" type="text" placeholder="09XX XXX XXXX"
+          style="width:100%;border:1.5px solid #d0d9e3;border-radius:8px;padding:10px 12px;font-size:13px;font-family:inherit;color:#0d1f3c;outline:none;"
+          onfocus="this.style.borderColor='#18a820'" onblur="this.style.borderColor='#d0d9e3'" />
+      </div>
+      <div>
+        <label style="display:block;font-size:11px;font-weight:700;color:#5a6a7a;text-transform:uppercase;letter-spacing:0.07em;margin-bottom:5px;">Property Address</label>
+        <input id="mc-address" type="text" placeholder="Lot, Block, Barangay, City"
+          style="width:100%;border:1.5px solid #d0d9e3;border-radius:8px;padding:10px 12px;font-size:13px;font-family:inherit;color:#0d1f3c;outline:none;"
+          onfocus="this.style.borderColor='#18a820'" onblur="this.style.borderColor='#d0d9e3'" />
+      </div>
+      <!-- Client Since — only shown when editing -->
+      <div id="mc-since-row" style="display:none;">
+        <label style="display:block;font-size:11px;font-weight:700;color:#5a6a7a;text-transform:uppercase;letter-spacing:0.07em;margin-bottom:5px;">Client Since</label>
+        <input id="mc-since" type="date"
+          style="width:100%;border:1.5px solid #d0d9e3;border-radius:8px;padding:10px 12px;font-size:13px;font-family:inherit;color:#0d1f3c;outline:none;"
+          onfocus="this.style.borderColor='#18a820'" onblur="this.style.borderColor='#d0d9e3'" />
+      </div>
+    </div>
+    <!-- Buttons -->
+    <div style="display:flex;gap:10px;margin-top:24px;">
+      <button onclick="closeModal('modal-client')"
+        style="flex:1;border:1.5px solid #d0d9e3;background:#fff;border-radius:8px;padding:10px;font-size:13px;font-weight:600;font-family:inherit;color:#5a6a7a;cursor:pointer;"
+        onmouseover="this.style.background='#f4f6f8'" onmouseout="this.style.background='#fff'">Cancel</button>
+      <button id="mc-save-btn" onclick="saveClient()"
+        style="flex:1;border:none;background:#18a820;border-radius:8px;padding:10px;font-size:13px;font-weight:600;font-family:inherit;color:#fff;cursor:pointer;"
+        onmouseover="this.style.background='#14911c'" onmouseout="this.style.background='#18a820'"></button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ MODAL: ADD / EDIT DOCUMENT ═══════════════════════════════════════════ -->
+<div id="modal-doc" style="display:none;position:fixed;inset:0;z-index:50;background:rgba(0,0,0,0.45);backdrop-filter:blur(4px);align-items:center;justify-content:center;">
+  <div onclick="event.stopPropagation()"
+    style="background:#fff;border-radius:14px;box-shadow:0 8px 40px rgba(0,0,0,0.18);border:1.5px solid #d0d9e3;padding:32px;width:100%;max-width:440px;margin:0 16px;">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:22px;">
+      <div style="width:42px;height:42px;background:#fdecea;border-radius:10px;display:flex;align-items:center;justify-content:center;">
+        <svg width="20" height="20" fill="none" stroke="#d91a1a" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m.75 12 3 3m0 0 3-3m-3 3v-6m-1.5-9H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/></svg>
+      </div>
+      <div>
+        <h2 id="md-title" style="margin:0;font-weight:700;font-size:17px;color:#0d1f3c;"></h2>
+        <p style="margin:2px 0 0;font-size:12px;color:#5a6a7a;">Upload a file, photo, or add a note</p>
+      </div>
+    </div>
+    <!-- Toggle (hidden when editing) -->
+    <div id="md-toggle" style="display:flex;gap:8px;margin-bottom:18px;">
+      <button id="md-btn-file" onclick="setDocMode('file')"
+        class="toggle-btn active"
+        style="flex:1;padding:9px;border-radius:8px;font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;">
+        📄 File / Photo
+      </button>
+      <button id="md-btn-note" onclick="setDocMode('note')"
+        class="toggle-btn"
+        style="flex:1;padding:9px;border-radius:8px;font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;">
+        📝 Note
+      </button>
+    </div>
+    <!-- File fields -->
+    <div id="md-file-fields" style="display:flex;flex-direction:column;gap:14px;">
+      <div>
+        <label style="display:block;font-size:11px;font-weight:700;color:#5a6a7a;text-transform:uppercase;letter-spacing:0.07em;margin-bottom:5px;">Document Type</label>
+        <select id="md-type"
+          style="width:100%;border:1.5px solid #d0d9e3;border-radius:8px;padding:10px 12px;font-size:13px;font-family:inherit;color:#0d1f3c;background:#fff;outline:none;"
+          onfocus="this.style.borderColor='#18a820'" onblur="this.style.borderColor='#d0d9e3'">
+          <option>Tax Declaration</option>
+          <option>Title</option>
+          <option>Deed of Sale</option>
+          <option>Survey Plan</option>
+          <option>Photo</option>
+          <option>Other</option>
+        </select>
+      </div>
+      <div>
+        <label style="display:block;font-size:11px;font-weight:700;color:#5a6a7a;text-transform:uppercase;letter-spacing:0.07em;margin-bottom:5px;">File Name *</label>
+        <input id="md-fname" type="text" placeholder="e.g. Tax Dec 2024 - Santos.pdf"
+          style="width:100%;border:1.5px solid #d0d9e3;border-radius:8px;padding:10px 12px;font-size:13px;font-family:inherit;color:#0d1f3c;outline:none;"
+          onfocus="this.style.borderColor='#18a820'" onblur="this.style.borderColor='#d0d9e3'" />
+      </div>
+      <div id="md-upload-area" onclick="document.getElementById('md-file').click()"
+        ondragover="event.preventDefault();this.style.borderColor='#18a820';this.style.background='#f0fdf4';"
+        ondragleave="this.style.borderColor='#d0d9e3';this.style.background='#fff';"
+        ondrop="handleDrop(event)"
+        style="border:2px dashed #d0d9e3;border-radius:10px;padding:20px;text-align:center;cursor:pointer;background:#fff;transition:all 0.15s;">
+        <input id="md-file" type="file" style="display:none;" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx" onchange="handleFileSelect(event)" />
+        <svg width="32" height="32" fill="none" stroke="#18a820" stroke-width="1.5" viewBox="0 0 24 24" style="margin:0 auto 8px;display:block;"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"/></svg>
+        <p id="md-upload-label" style="font-size:13px;font-weight:600;color:#0d1f3c;margin:0;">Click or drag file here</p>
+        <p style="font-size:11px;color:#aab4be;margin-top:4px;">PDF, JPG, PNG, DOCX, and more</p>
+      </div>
+    </div>
+    <!-- Note field -->
+    <div id="md-note-fields" style="display:none;">
+      <label style="display:block;font-size:11px;font-weight:700;color:#5a6a7a;text-transform:uppercase;letter-spacing:0.07em;margin-bottom:5px;">Note Content *</label>
+      <textarea id="md-note" rows="6" placeholder="Type your note here..."
+        style="width:100%;border:1.5px solid #d0d9e3;border-radius:8px;padding:10px 12px;font-size:13px;font-family:inherit;color:#0d1f3c;outline:none;resize:vertical;"
+        onfocus="this.style.borderColor='#18a820'" onblur="this.style.borderColor='#d0d9e3'"></textarea>
+    </div>
+    <!-- Buttons -->
+    <div style="display:flex;gap:10px;margin-top:22px;">
+      <button onclick="closeModal('modal-doc')"
+        style="flex:1;border:1.5px solid #d0d9e3;background:#fff;border-radius:8px;padding:10px;font-size:13px;font-weight:600;font-family:inherit;color:#5a6a7a;cursor:pointer;"
+        onmouseover="this.style.background='#f4f6f8'" onmouseout="this.style.background='#fff'">Cancel</button>
+      <button id="md-save-btn" onclick="saveDoc()"
+        style="flex:1;border:none;background:#18a820;border-radius:8px;padding:10px;font-size:13px;font-weight:600;font-family:inherit;color:#fff;cursor:pointer;"
+        onmouseover="this.style.background='#14911c'" onmouseout="this.style.background='#18a820'"></button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ MODAL: IMAGE VIEWER ═══════════════════════════════════════════════════ -->
+<div id="modal-image" onclick="closeModal('modal-image')"
+  style="display:none;position:fixed;inset:0;z-index:60;background:rgba(0,0,0,0.92);align-items:center;justify-content:center;flex-direction:column;">
+  <button onclick="closeModal('modal-image')"
+    style="position:absolute;top:16px;right:20px;background:rgba(255,255,255,0.12);border:none;border-radius:8px;padding:8px;cursor:pointer;color:#fff;"
+    onmouseover="this.style.background='rgba(255,255,255,0.22)'" onmouseout="this.style.background='rgba(255,255,255,0.12)'">
+    <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+  </button>
+  <div onclick="event.stopPropagation()" style="display:flex;flex-direction:column;align-items:center;gap:14px;max-width:90vw;max-height:90vh;">
+    <img id="modal-image-img" src="" alt="" style="max-width:85vw;max-height:75vh;border-radius:10px;object-fit:contain;box-shadow:0 8px 40px rgba(0,0,0,0.5);" />
+    <div style="display:flex;align-items:center;gap:12px;">
+      <p id="modal-image-name" style="color:#fff;font-size:13px;font-weight:600;margin:0;"></p>
+      <button onclick="printImage()"
+        style="display:flex;align-items:center;gap:6px;background:rgba(255,255,255,0.15);border:1.5px solid rgba(255,255,255,0.3);border-radius:8px;padding:6px 14px;font-size:12px;font-weight:600;font-family:inherit;color:#fff;cursor:pointer;"
+        onmouseover="this.style.background='rgba(255,255,255,0.25)'" onmouseout="this.style.background='rgba(255,255,255,0.15)'">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.056 48.056 0 0 1 1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659"/></svg>
+        Print Photo
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ MODAL: CONFIRM DELETE ════════════════════════════════════════════════ -->
+<div id="modal-confirm"
+  style="display:none;position:fixed;inset:0;z-index:50;background:rgba(0,0,0,0.45);backdrop-filter:blur(4px);align-items:center;justify-content:center;">
+  <div onclick="event.stopPropagation()"
+    style="background:#fff;border-radius:14px;box-shadow:0 8px 40px rgba(0,0,0,0.18);border:1.5px solid #d0d9e3;padding:28px;width:100%;max-width:380px;margin:0 16px;">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
+      <div style="width:42px;height:42px;background:#fef2f2;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <svg width="20" height="20" fill="none" stroke="#d91a1a" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>
+      </div>
+      <div>
+        <p style="margin:0;font-weight:700;font-size:15px;color:#0d1f3c;">Confirm Delete</p>
+        <p id="confirm-msg" style="margin:3px 0 0;font-size:12px;color:#5a6a7a;"></p>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:20px;">
+      <button onclick="closeModal('modal-confirm')"
+        style="flex:1;border:1.5px solid #d0d9e3;background:#fff;border-radius:8px;padding:10px;font-size:13px;font-weight:600;font-family:inherit;color:#5a6a7a;cursor:pointer;"
+        onmouseover="this.style.background='#f4f6f8'" onmouseout="this.style.background='#fff'">Cancel</button>
+      <button id="confirm-ok-btn"
+        style="flex:1;border:none;background:#d91a1a;border-radius:8px;padding:10px;font-size:13px;font-weight:600;font-family:inherit;color:#fff;cursor:pointer;"
+        onmouseover="this.style.background='#b91c1c'" onmouseout="this.style.background='#d91a1a'">Delete</button>
+    </div>
+  </div>
+</div>
+</body>
+<script src="app.js"></script>
+</html>
