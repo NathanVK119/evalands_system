@@ -2,11 +2,11 @@ const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
-// Path ng System Folders
+// System Folder Path
 const DATA_FOLDER = path.join(app.getPath('documents'), 'MySystemData');
 const UPLOADS_FOLDER = path.join(DATA_FOLDER, 'uploads');
 
-// Siguraduhing umiiral ang mga folder
+// Making Sure There's a Folder
 [DATA_FOLDER, UPLOADS_FOLDER].forEach(folder => {
   if (!fs.existsSync(folder)) {
     fs.mkdirSync(folder, { recursive: true });
@@ -58,7 +58,7 @@ ipcMain.handle('save-file', async (event, { name, buffer }) => {
   return filePath;
 });
 
-// Permanentely burahin ang file mula sa hard drive kapag dninelete sa app
+// Permanently Delete in the Hard Drive after being Delete in App
 ipcMain.handle('delete-file-permanently', async (event, filePath) => {
   if (!filePath) return false;
   try {
